@@ -18,7 +18,6 @@
 #include <assert.h>
 
 #define PRECISION_z
-#define DBG
 
 // leading dimension in shared memory
 #define SLDA(n)    ( ((n+1)%4) == 0 ? (n) : (n+1) )

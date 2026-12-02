@@ -18,7 +18,6 @@
 #include <assert.h>
 
 #define PRECISION_z
-#define DBG
 
 // formula for lower part access
 #define sA(i, j) sA[N*j - j*(j+1)/2 + i]
