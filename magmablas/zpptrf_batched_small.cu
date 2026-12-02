@@ -17,6 +17,12 @@
 
 #define PRECISION_z
 
+#ifdef MAGMA_HAVE_CUDA
+#define pptrf_batched_syncwarp magmablas_syncwarp
+#else
+#define pptrf_batched_syncwarp __syncthreads
+#endif
+
 // formula for lower part access
 #define sA(i, j) sA[N*j - j*(j+1)/2 + i]
 
@@ -57,7 +63,7 @@ zpptrf_lower_batched_small_kernel(
     if(tx < sizeA - sizeA_N) {
         sA[sizeA_N + tx] = dA[sizeA_N + tx];
     }
-    magmablas_syncwarp();
+    pptrf_batched_syncwarp();
 
     #pragma unroll
     for(int j = 0; j < N; j++){
@@ -69,7 +75,7 @@ zpptrf_lower_batched_small_kernel(
                 sA(tx, j) -= sA(tx, k) * MAGMA_Z_CONJ( sA(j,k) );
             }
         }
-        magmablas_syncwarp();
+        pptrf_batched_syncwarp();
 
         // check the diagonal
         double d = MAGMA_Z_REAL(sA(j, j));
@@ -79,12 +85,12 @@ zpptrf_lower_batched_small_kernel(
         if(linfo == 0 && tx == j) {
             sA(j, j) = MAGMA_Z_MAKE(sqrt(MAGMA_Z_REAL(sA(j, j))), MAGMA_D_ZERO);
         }
-        magmablas_syncwarp();
+        pptrf_batched_syncwarp();
 
         if(linfo == 0 && tx > j) {
             sA(tx, j) *= MAGMA_Z_DIV( MAGMA_Z_ONE, sA(j, j) );
         }
-        magmablas_syncwarp();
+        pptrf_batched_syncwarp();
     }
 
     if(tx == 0){
