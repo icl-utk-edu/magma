@@ -128,6 +128,7 @@ void zgetf2_native_kernel
                 sabs[ tx ] = rx_abs_max;
                 smax_id[ tx ] = max_id;
                 magmablas_syncwarp();
+
                 #pragma unroll
                 for(int j = 0; j < 32; j++){
                     rx     = sx[j];
@@ -175,7 +176,6 @@ void zgetf2_native_kernel
             max_id -= 1; // revert fortran indexing
             linfo = (*info);
             __syncthreads();
-            //if( (*info) != 0 ) return;
         }
 
         // swap
@@ -230,6 +230,7 @@ void zgetf2_native_kernel
         }
 
         // thread blocks with ID larger than i perform ger
+        __threadfence(); __syncthreads();
         if(bx > i){
             if( tx == i ){
                 sreg = rA[0];
