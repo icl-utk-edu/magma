@@ -57,7 +57,11 @@
             factorization A = U**H * U or A = L * L**H.
     \n
             Higher performance is achieved if A is in pinned memory, e.g.
-            allocated using magma_malloc_pinned.
+            allocated using magma_malloc_pinned. Exception: on devices that
+            share physical memory with the host and use pageable host memory
+            coherently (unified memory), a large A in ordinary pageable
+            memory (e.g., from malloc) is factored in place (no GPU copy)
+            which is faster and uses less memory.
 
     @param[in]
     lda     INTEGER
@@ -256,6 +260,12 @@ magma_zpotrf(
     magma_queue_t queues[2] = { NULL, NULL };
 
     if ( 2*nb < n && ngpu <= 1) {
+        // Shared-memory devices (e.g., Jetson Thor): factor a pageable A in
+        // place on the GPU, with no GPU copy. zpotrf_gpu stays on the GPU only
+        // for n > 4*nb, and in place was not faster below about 8*nb.
+        if ( n >= 8*nb && magma_host_ptr_is_shared_pageable( A ) ) {
+            return magma_zpotrf_gpu( uplo, n, A, lda, info );
+        }
         if (MAGMA_SUCCESS != magma_zmalloc( &dA, n*ldda )) {
             /* alloc failed so call the non-GPU-resident version */
             return magma_zpotrf_m( ngpu, uplo, n, A, lda, info );

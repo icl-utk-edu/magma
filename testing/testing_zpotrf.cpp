@@ -63,7 +63,12 @@ int main( int argc, char** argv)
             
             TESTING_CHECK( magma_zmalloc_cpu( &h_A, n2 ));
             TESTING_CHECK( magma_dmalloc_cpu( &sigma, N ));
-            TESTING_CHECK( magma_zmalloc_pinned( &h_R, n2 ));
+            // version 3: h_R in pageable memory, which shared-memory devices
+            // factor in place - no GPU copy. Unified memory only
+            if (opts.version == 3)
+                TESTING_CHECK( magma_zmalloc_cpu( &h_R, n2 ));
+            else
+                TESTING_CHECK( magma_zmalloc_pinned( &h_R, n2 ));
             
             /* Initialize the matrix */
             magma_generate_matrix( opts, N, N, h_A, lda, sigma );
@@ -75,7 +80,7 @@ int main( int argc, char** argv)
             /* ====================================================================
                Performs operation using MAGMA
                =================================================================== */
-            if (opts.version == 1) {
+            if (opts.version == 1 || opts.version == 3) {
                 gpu_time = magma_wtime();
                 magma_zpotrf( opts.uplo, N, h_R, lda, &info );
                 gpu_time = magma_wtime() - gpu_time;
@@ -146,7 +151,10 @@ int main( int argc, char** argv)
             }
             magma_free_cpu( h_A );
             magma_free_cpu( sigma );
-            magma_free_pinned( h_R );
+            if (opts.version == 3)
+                magma_free_cpu( h_R );
+            else
+                magma_free_pinned( h_R );
             fflush( stdout );
         }
         if ( opts.niter > 1 ) {

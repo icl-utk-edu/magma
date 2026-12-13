@@ -218,6 +218,9 @@ extern "C" {
 // needed for BLAS functions that no longer include magma.h (v1)
 magma_queue_t magmablasGetQueue();
 
+// whether the device can work in place on host memory ptr (interface_cuda/interface.cpp)
+magma_int_t magma_host_ptr_is_shared_pageable( const void* ptr );
+
 #ifdef __cplusplus
 }
 #endif

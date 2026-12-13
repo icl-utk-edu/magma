@@ -734,6 +734,35 @@ magma_getdevice_shmem_block_optin()
 }
 
 /***************************************************************************//**
+    Returns whether the current device can work in place on the host memory
+    at ptr. Unified memory devices only. The device shares physical memory with the host
+    and uses pageable host memory coherently and ptr is
+    ordinary pageable memory (not pinned, registered, managed, or device memory).
+
+    @param[in]
+    ptr     Host pointer to check.
+
+    @return true or false.
+*******************************************************************************/
+extern "C" magma_int_t
+magma_host_ptr_is_shared_pageable( const void* ptr )
+{
+#if defined(MAGMA_HAVE_CUDA) && CUDA_VERSION >= 11000
+    int dev, integrated = 0, pageable = 0;
+    cudaPointerAttributes attr;
+    if ( cudaGetDevice( &dev ) == cudaSuccess
+         && cudaDeviceGetAttribute( &integrated, cudaDevAttrIntegrated, dev ) == cudaSuccess
+         && cudaDeviceGetAttribute( &pageable, cudaDevAttrPageableMemoryAccess, dev ) == cudaSuccess
+         && integrated && pageable ) {
+        if ( cudaPointerGetAttributes( &attr, ptr ) == cudaSuccess )
+            return attr.type == cudaMemoryTypeUnregistered;
+        cudaGetLastError();  // clear the failed query's error
+    }
+#endif
+    return false;
+}
+
+/***************************************************************************//**
     Returns the maximum shared memory multiprocessor (in bytes) for the current device.
     This requires magma_init() to be called first to cache the information.
 
