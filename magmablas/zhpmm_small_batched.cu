@@ -253,8 +253,8 @@ zhpmm_lower_left_small_batched_kernel_driver(
             On entry, side specifies whether each Hermitian matrix AP
             appears on the left or right in the operation as follows:
 
-            SIDE = MagmaLeft    B := AP*B
-            SIDE = MagmaRight   B := B*AP
+            SIDE = MagmaLeft    C := AP*B
+            SIDE = MagmaRight   C := B*AP
       **    Only MagmaLeft is supported.
 
     @param[in]
@@ -391,11 +391,11 @@ magma_zhpmm_small_batched_core(
 /***************************************************************************//**
     Purpose
     -------
-    ZHPMM performs the in-place update:
-            B = AP * B     side='left', or
-            B = B  * AP    side='right'
+    ZHPMM performs the update:
+            C = AP * B     side='left', or
+            C = B  * AP    side='right'
     , where AP is a Hermitian positive definite matrix stored in packed
-    format, and B is a general matrix that is stored in column-major format.
+    format, and B and C are general matrices stored in column-major format.
     The packed format stores either the lower (uplo = 'L') or
     the upper (uplo = 'U') part of AP.
 
@@ -414,8 +414,8 @@ magma_zhpmm_small_batched_core(
             On entry, side specifies whether each Hermitian matrix AP
             appears on the left or right in the operation as follows:
 
-            SIDE = MagmaLeft    B := AP*B
-            SIDE = MagmaRight   B := B*AP
+            SIDE = MagmaLeft    C := AP*B
+            SIDE = MagmaRight   C := B*AP
       **    Only MagmaLeft is supported.
 
     @param[in]
@@ -446,11 +446,21 @@ magma_zhpmm_small_batched_core(
     dB_array Array of pointers, dimension (batchCount).
              Each is a COMPLEX*16 array, dimension (lddb,n)
                - On entry, the input matrix B.
-               - On exit, the updated matrix B.
+               - Unchanged on exit
+               (unless dB_array = dC_array, which is permissible for small sizes)
 
     @param[in]
     lddb    INTEGER
             The leading dimension of each array B.  lddb >= max(1,n).
+
+    @param[out]
+    dC_array Array of pointers, dimension (batchCount).
+             Each is a COMPLEX*16 array, dimension (lddc,n)
+               - On exit, the updated matrix C.
+
+    @param[in]
+    lddc    INTEGER
+            The leading dimension of each array C.  lddc >= max(1,m).
 
     @param[in]
     batchCount  INTEGER
