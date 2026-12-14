@@ -6,6 +6,12 @@
        @date
 
        @precisions normal z -> c d s
+
+       @author Mark Gates
+       @author Azzam Haidar
+       @author Tingxing Dong
+       @author Ahmad Abdelfattah
+       @author Natalie Beams
 */
 
 // includes, system
