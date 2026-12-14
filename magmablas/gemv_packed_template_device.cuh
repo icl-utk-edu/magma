@@ -4,7 +4,7 @@
        Univ. of California, Berkeley
        Univ. of Colorado, Denver
        @date
-       
+
        @author Tingxing Dong
        @author Azzam Haidar
        @author Natalie Beams
@@ -15,7 +15,7 @@
 
 #include "gemm_template_device_defs.cuh"// use make_FloatingPoint
 
-// formula for lower part access
+// formula for lower/upper part access
 #define LPACKED(i_, j_, N_) (N_*(j_) - (j_)*(j_+1)/2 + i_)
 #define UPACKED(i_, j_) ((j_)*(j_+1)/2 + i_)
 /******************************************************************************/
@@ -33,7 +33,7 @@ T op( T& x )
 
 
 /******************************************************************************/
-template<typename T, const int DIM_X, const int DIM_Y, const int TILE_SIZE, const int LOWER> 
+template<typename T, const int DIM_X, const int DIM_Y, const int TILE_SIZE, const int LOWER>
 static __device__ void
 gemvn_packed_template_device(
     int m, int n, T alpha,
@@ -44,7 +44,7 @@ gemvn_packed_template_device(
     if (m <= 0 || n <= 0) return;
 
     int num_threads = blockDim.x * blockDim.y * blockDim.z;
-    
+
     if (DIM_X * DIM_Y != num_threads) return; // need to launch exactly the same number of threads as template parameters indicate
 
     int thread_id = threadIdx.x + threadIdx.y * blockDim.x;
@@ -61,17 +61,17 @@ gemvn_packed_template_device(
     int st = blockIdx.x * TILE_SIZE;
 
     int ed = min(st+TILE_SIZE, magma_roundup(m,DIM_X));
-    
+
     int iters = (ed-st)/DIM_X;
 
     for (int i=0; i < iters; i++)
-    {   
+    {
         T res = make_FloatingPoint(0.0, 0.0);
-        
+
         if ((ind < m) && (roffA + ind < lda))
         {
             for (int col=ty; col < n; col += DIM_Y)
-            {  
+            {
                 res += A[(LOWER > 0) ? LPACKED(ind + roffA, col + coffA, lda) : UPACKED(ind + roffA, col + coffA)] * x[col*incx];
             }
         }
@@ -83,14 +83,14 @@ gemvn_packed_template_device(
                 y[ind*incy] = alpha*res + beta*y[ind*incy];
             }
         }
-        else 
+        else
         {
             sdata[ty + tx * DIM_Y] = res;
 
-            __syncthreads(); 
+            __syncthreads();
 
             if ( DIM_Y > 16)
-            { 
+            {
                 magma_sum_reduce< DIM_Y >( ty, sdata + tx * DIM_Y);
             }
             else
@@ -99,7 +99,7 @@ gemvn_packed_template_device(
                 {
                     for (int i=1; i < DIM_Y; i++)
                     {
-                        sdata[tx * DIM_Y] += sdata[i + tx * DIM_Y]; 
+                        sdata[tx * DIM_Y] += sdata[i + tx * DIM_Y];
                     }
                 }
             }
@@ -118,7 +118,7 @@ gemvn_packed_template_device(
 
 
 /******************************************************************************/
-template<typename T, const int DIM_X, const int DIM_Y, const int TILE_SIZE,  magma_trans_t trans, const int LOWER> 
+template<typename T, const int DIM_X, const int DIM_Y, const int TILE_SIZE,  magma_trans_t trans, const int LOWER>
 static __device__ void
 gemvc_packed_template_device(
     int m, int n, T alpha,
@@ -129,7 +129,7 @@ gemvc_packed_template_device(
     if (m <= 0 || n <= 0) return;
 
     int num_threads = blockDim.x * blockDim.y * blockDim.z;
-    
+
     if (DIM_X * DIM_Y != num_threads) return; // need to launch exactly the same number of threads as template parameters indicate
 
     int thread_id = threadIdx.x + threadIdx.y * blockDim.x;
@@ -142,7 +142,7 @@ gemvc_packed_template_device(
 
     T res;
     int mfull = (m / DIM_X) * DIM_X;
-    
+
     int start = blockIdx.x * TILE_SIZE + ty;
     int iters;
 
@@ -156,12 +156,12 @@ gemvc_packed_template_device(
 
         /* flexible condition based on my local nloc=ed-st*/
         int st = blockIdx.x * TILE_SIZE;
-        //int ed = magma_ceildiv( min(n, st + TILE_SIZE), DIM_Y ) * DIM_Y; 
+        //int ed = magma_ceildiv( min(n, st + TILE_SIZE), DIM_Y ) * DIM_Y;
         int ed = min(st+TILE_SIZE, magma_roundup(n,DIM_Y));
         iters = (ed-st)/DIM_Y;
     #endif
 
-    int tx_roff = (tx < m) ? tx : 0;	 
+    int tx_roff = (tx < m) ? tx : 0;
 
     for (int i = 0; i < iters; i++)// at 2Gflops/ overhead
     //for (int col=start; col < (blockIdx.x+1)*TILE_SIZE; col += DIM_Y)// at least 3Gflop/s overhead
@@ -172,7 +172,7 @@ gemvc_packed_template_device(
 
         // partial sums
         if (col < n)
-        {    
+        {
             for (int i=0; i < mfull; i += DIM_X) {
                 res += op<trans>(A[(LOWER > 0) ? LPACKED(tx_roff + i + roffA, col + coffA, lda) : UPACKED(tx_roff + i + roffA, col + coffA)]) * x[(tx_roff + i)*incx];
             }
@@ -185,7 +185,7 @@ gemvc_packed_template_device(
         // tree reduction of partial sums,
         // from DIM_X sums to ... 128 to 64 to 32 ... to 1 sum in sdata[0]
         if ( DIM_X > 16)
-        { 
+        {
             magma_sum_reduce< DIM_X >( tx, sdata + ty * DIM_X);
         }
         else
