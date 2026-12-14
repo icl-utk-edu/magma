@@ -166,11 +166,14 @@ zhpmv_small_batched_kernel_driver(
 /***************************************************************************//**
     Purpose
     -------
-    ZHPMV overwrites an nx1 vector 'x' by the product A * x, where 'A' is a
+    ZHPMV updates an nx1 vector 'y' by the product A * x, where 'A' is a
     Hermitian matrix of size n, stored in packed format.
 
     This is a batched version, computing many independent matrix-vector products
     in  parallel.
+
+    This routine handles very small sizes. It allows an in-place update by passing
+    'y' the same as 'x'.
 
     Arguments
     ---------
