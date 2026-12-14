@@ -4,7 +4,7 @@
        Univ. of California, Berkeley
        Univ. of Colorado, Denver
        @date
-       
+
        @author Jakub Kurzak
        @author Stan Tomov
        @author Mark Gates
@@ -17,7 +17,7 @@
 #ifndef HPMM_TEMPLATE_DEVICE_CUH
 #define HPMM_TEMPLATE_DEVICE_CUH
 
-// TODO: HEMM should be refactored to use the new `fetch` macro
+// TODO: HPMM should be refactored to use the new `fetch` macro
 // in gemm_template_device_defs.cuh, as was done for GEMM in
 // PR #70.
 #define fetch_offs(A, m, n, bound)    offs_d##A[min(n*LD##A+m, bound)]
@@ -32,11 +32,11 @@ __device__ static inline T OP( T& x )
 }
 
 /******************************************************************************/
-template<class T, const int DIM, const int BLK_M, const int BLK_N, 
+template<class T, const int DIM, const int BLK_M, const int BLK_N,
          const int THR_M, const int THR_N, const int CONJA>
-static __device__ 
+static __device__
 void hpmm_template_device_ll(
-    int M, int N, 
+    int M, int N,
     const T* __restrict__ A, int roffA, int coffA, int LDA,
     const T* __restrict__ B, int LDB,
     T*       __restrict__ C, int LDC,
@@ -53,27 +53,27 @@ void hpmm_template_device_ll(
 
     // Registers for the innermost loop
     T rC[THR_N][THR_M];
-    T tmp; 
-   
+    T tmp;
+
     int rowA = bx * BLK_M + tx + roffA;
     int colA = ty + coffA;
     ptrdiff_t boundA = (LDA*(LDA+1)/2) - 1;
-    
+
     const T *offs_dB = B + by*BLK_N*LDB + ty*LDB + tx;
     ptrdiff_t boundB = (LDB*(N-1) + M) - ( by*BLK_N*LDB + ty*LDB + tx ) -1;
-    
+
     // Zero C
     #pragma unroll
     for (int n = 0; n < THR_N; n++)
         #pragma unroll
         for (int m = 0; m < THR_M; m++)
             rC[n][m] = make_FloatingPoint(0.0, 0.0);
-    
+
     const int part_1 = BLK_M * bx;
     const int part_2 = min(BLK_M, M - part_1);
-    const int part_3 = M - ( part_1 + part_2 ); 
+    const int part_3 = M - ( part_1 + part_2 );
     int kk;
-    
+
     // part 1
     for (kk = 0; kk < part_1; kk += BLK_M){
         #pragma unroll
@@ -81,20 +81,20 @@ void hpmm_template_device_ll(
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sA[n+ty][m+tx] = fetch_lower_packed(A, rowA + m, colA + n, boundA);
-        
+
         #pragma unroll
         for (int n = 0; n < BLK_N; n += DIM)
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
         __syncthreads();
 
 	colA += BLK_M;
 
         offs_dB += BLK_M;
         boundB  -= BLK_M;
-        
+
         // Multiply
         #pragma unroll
         for (int k = 0; k < BLK_M; k++)
@@ -109,7 +109,7 @@ void hpmm_template_device_ll(
         }
         __syncthreads();
     }
-    
+
     //part 2
     if(part_2 > 0){
         // read diagonal A block
@@ -119,14 +119,14 @@ void hpmm_template_device_ll(
             for (int m = 0; m < BLK_M; m += DIM)
                 sA[n+ty][m+tx] = fetch_lower_packed(A, rowA + m, colA + n, boundA);
         __syncthreads();
-        
+
         // read B block
         #pragma unroll
         for (int n = 0; n < BLK_N; n += DIM)
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
         // mirror A block - copy lower to upper
         #pragma unroll
         for (int n = 0; n < BLK_M; n += DIM){
@@ -139,13 +139,13 @@ void hpmm_template_device_ll(
             for (int m = n+DIM; m < BLK_M; m += DIM)
                 sA[m+ty][n+tx] = OP<T, CONJA>( sA[n+tx][m+ty] );
         }
-        
-        // advance pointers 
+
+        // advance pointers
 	rowA += BLK_M;
-        
+
         offs_dB += BLK_M;
         boundB  -= BLK_M;
-        
+
         __syncthreads();
         // Multiply - account for irregular sizes
         if(part_2 < BLK_M){
@@ -173,7 +173,7 @@ void hpmm_template_device_ll(
         }
         __syncthreads();
     }
-    
+
     // part three
     for (kk = 0; kk < part_3-BLK_M; kk += BLK_M){
         #pragma unroll
@@ -183,20 +183,20 @@ void hpmm_template_device_ll(
                 tmp = fetch_lower_packed(A, rowA + m, colA + n, boundA);
                 sA[m+tx][n+ty] = OP<T, CONJA>( tmp );
             }
-        
+
         #pragma unroll
         for (int n = 0; n < BLK_N; n += DIM)
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
         __syncthreads();
 
         rowA += BLK_M;
-        
+
         offs_dB += BLK_M;
         boundB  -= BLK_M;
-        
+
         // Multiply
         #pragma unroll
         for (int k = 0; k < BLK_M; k++)
@@ -211,7 +211,7 @@ void hpmm_template_device_ll(
         }
         __syncthreads();
     }
-    
+
     // Multiply last full (BLK_M) or partial block
     kk = part_3 - kk;
     #pragma unroll
@@ -221,13 +221,13 @@ void hpmm_template_device_ll(
             tmp = fetch_lower_packed(A, rowA + m, colA + n, boundA);
             sA[m+tx][n+ty] = OP<T, CONJA>( tmp );
         }
-    
+
     #pragma unroll
     for (int n = 0; n < BLK_N; n += DIM)
         #pragma unroll
         for (int m = 0; m < BLK_M; m += DIM)
             sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
     __syncthreads();
     // Multiply
     #pragma unroll
@@ -261,11 +261,11 @@ void hpmm_template_device_ll(
 }
 
 /******************************************************************************/
-template<class T, const int DIM, const int BLK_M, const int BLK_N, 
+template<class T, const int DIM, const int BLK_M, const int BLK_N,
          const int THR_M, const int THR_N, const int CONJA>
-static __device__ 
+static __device__
 void hpmm_template_device_lu(
-    int M, int N, 
+    int M, int N,
     const T* __restrict__ A, int roffA, int coffA, int LDA,
     const T* __restrict__ B, int LDB,
     T*       __restrict__ C, int LDC,
@@ -282,28 +282,28 @@ void hpmm_template_device_lu(
 
     // Registers for the innermost loop
     T rC[THR_N][THR_M];
-    T tmp; 
-    
+    T tmp;
+
     int rowA = tx + roffA;
     int colA = bx * BLK_M + ty + coffA;
     ptrdiff_t boundA = (LDA*(LDA+1)/2) - 1;
-    
+
     const T *offs_dB = B + by*BLK_N*LDB + ty*LDB + tx;
     ptrdiff_t boundB = (LDB*(N-1) + M) - ( by*BLK_N*LDB + ty*LDB + tx ) -1;
-    
+
     // Zero C
     #pragma unroll
     for (int n = 0; n < THR_N; n++)
         #pragma unroll
         for (int m = 0; m < THR_M; m++)
             rC[n][m] = make_FloatingPoint(0.0, 0.0);
-    
+
     const int part_1 = BLK_M * bx;
     const int part_2 = min(BLK_M, M - part_1);
-    const int part_3 = M - ( part_1 + part_2 ); 
+    const int part_3 = M - ( part_1 + part_2 );
     int kk;
 
-    
+
     // part 1
     for (kk = 0; kk < part_1; kk += BLK_M)
     {
@@ -314,20 +314,20 @@ void hpmm_template_device_lu(
                 tmp = fetch_upper_packed(A, rowA + m, colA + n, boundA);
                 sA[m+tx][n+ty] = OP<T, CONJA>( tmp );
             }
-        
+
         #pragma unroll
         for (int n = 0; n < BLK_N; n += DIM)
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
         __syncthreads();
 
         rowA += BLK_M;
 
         offs_dB += BLK_M;
         boundB  -= BLK_M;
-        
+
         // Multiply
         #pragma unroll
         for (int k = 0; k < BLK_M; k++)
@@ -342,7 +342,7 @@ void hpmm_template_device_lu(
         }
         __syncthreads();
     }
-    
+
     //part 2
     if(part_2 > 0){
         // read diagonal A block
@@ -352,14 +352,14 @@ void hpmm_template_device_lu(
             for (int m = 0; m < BLK_M; m += DIM)
                 sA[n+ty][m+tx] = fetch_upper_packed(A, rowA + m, colA + n, boundA);
         __syncthreads();
-        
+
         // read B block
         #pragma unroll
         for (int n = 0; n < BLK_N; n += DIM)
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
         // mirror A block - copy upper to lower
         #pragma unroll
         for (int n = 0; n < BLK_M; n += DIM){
@@ -372,13 +372,13 @@ void hpmm_template_device_lu(
             for (int m = n+DIM; m < BLK_M; m += DIM)
                 sA[n+ty][m+tx] = OP<T, CONJA>( sA[m+tx][n+ty] );
         }
-        
-        // advance pointers 
+
+        // advance pointers
 	colA += BLK_M;
 
         offs_dB += BLK_M;
         boundB  -= BLK_M;
-        
+
         __syncthreads();
         // Multiply
         if(part_2 < BLK_M){
@@ -406,7 +406,7 @@ void hpmm_template_device_lu(
         }
         __syncthreads();
     }
-    
+
     // part three
     for (kk = 0; kk < part_3-BLK_M; kk += BLK_M){
         #pragma unroll
@@ -414,7 +414,7 @@ void hpmm_template_device_lu(
             #pragma unroll
             for (int m = 0; m < BLK_M; m += DIM)
                 sA[n+ty][m+tx] = fetch_upper_packed(A, rowA + m, colA + n, boundA);
-        
+
         #pragma unroll
         for (int n = 0; n < BLK_N; n += DIM)
             #pragma unroll
@@ -422,10 +422,10 @@ void hpmm_template_device_lu(
                 sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
 
 	colA += BLK_M;
-        
+
         offs_dB += BLK_M;
         boundB  -= BLK_M;
-        
+
         __syncthreads();
         // Multiply
         #pragma unroll
@@ -441,7 +441,7 @@ void hpmm_template_device_lu(
         }
         __syncthreads();
     }
-    
+
     // Multiply last full (BLK_M) or partial block
     kk = part_3 - kk;
     #pragma unroll
@@ -449,13 +449,13 @@ void hpmm_template_device_lu(
         #pragma unroll
         for (int m = 0; m < BLK_M; m += DIM)
             sA[n+ty][m+tx] = fetch_upper_packed(A, rowA + m, colA + n, boundA);
-    
+
     #pragma unroll
     for (int n = 0; n < BLK_N; n += DIM)
         #pragma unroll
         for (int m = 0; m < BLK_M; m += DIM)
             sB[n+ty][m+tx] = fetch_offs(B, m, n, boundB);
-    
+
     __syncthreads();
     // Multiply
     #pragma unroll
