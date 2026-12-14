@@ -192,7 +192,7 @@ magmablas_zhpmm_batched(
         return;
     }
 
-    // check for out-of-place hpmv
+    // check for hpmv
     if( side == MagmaLeft && n == 1 ) {
         magma_int_t ione = 1;
         magmablas_zhpmv_batched(
