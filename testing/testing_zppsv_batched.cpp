@@ -8,6 +8,7 @@
    @author Mark gates
    @author Azzam Haidar
    @author Tingxing Dong
+   @author Ahmad Abdelfattah
 
    @precisions normal z -> s d c
  */
