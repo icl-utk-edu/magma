@@ -24,8 +24,6 @@
 #define dB(i, j) dB[(j) * lddb + (i)]
 #define sB(i, j) sB[(j) * sldb + (i)]
 
-#define ZPPTRS_KERNEL_MAX_THREADS (32)
-
 ////////////////////////////////////////////////////////////////////////////////
 // N is the size of the packed matrix
 // special kernel for nrhs = 1
@@ -73,22 +71,22 @@ zpptrs_1rhs_lower_batched_small_kernel(
 
     // read B
     sB[ tx ] = dB[ tx ];
-    magmablas_syncwarp();
+    __syncthreads();
 
     // compute 1 / diagonal(sA)
     if(tx < N) {
         sA(tx, tx) = MAGMA_Z_DIV(MAGMA_Z_ONE, sA(tx,tx));
     }
-    magmablas_syncwarp();
+    __syncthreads();
 
     // forward solve
     #pragma unroll
     for(int i = 0; i < N; i++) {
         magmaDoubleComplex rT1 = sB[i] * sA(i,i);
         magmaDoubleComplex rT2 = (tx == i) ? rT1 : (sB[tx] - rT1*sA(tx,i));
-        magmablas_syncwarp();
+        __syncthreads();
         sB[tx]                 = (tx >= i) ? rT2 : sB[tx];
-        magmablas_syncwarp();
+        __syncthreads();
     }
 
     // backward solve
@@ -96,9 +94,9 @@ zpptrs_1rhs_lower_batched_small_kernel(
     for(int i = N-1; i >= 0; i--) {
         magmaDoubleComplex rT1 = sB[i] * MAGMA_Z_CONJ( sA(i,i) );
         magmaDoubleComplex rT2 = (tx == i) ? rT1 : (sB[tx] - rT1*MAGMA_Z_CONJ( sA(i,tx) ));
-        magmablas_syncwarp();
+        __syncthreads();
         sB[tx]                 = (tx <= i) ? rT2 : sB[tx];
-        magmablas_syncwarp();
+        __syncthreads();
     }
 
     // write back to memory
@@ -239,9 +237,9 @@ magma_zpptrs_1rhs_batched_small(
 {
     magma_int_t arginfo = 0;
 
-    if(n < 0 || n > 32)
+    if( n < 0 )
         arginfo = -1;
-    else if( nrhs > 1 )
+    else if( nrhs < 0 )
         arginfo = -2;
     else if( lddb < n )
         arginfo = -5;
@@ -255,40 +253,79 @@ magma_zpptrs_1rhs_batched_small(
 
     if( n == 0 || nrhs == 0 || batchCount == 0 ) return 0;
 
-    switch(n){
-        case  1: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 1>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  2: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 2>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  3: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 3>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  4: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 4>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  5: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 5>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  6: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 6>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  7: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 7>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  8: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 8>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case  9: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 9>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 10: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<10>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 11: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<11>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 12: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<12>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 13: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<13>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 14: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<14>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 15: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<15>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 16: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<16>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 17: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<17>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 18: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<18>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 19: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<19>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 20: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<20>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 21: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<21>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 22: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<22>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 23: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<23>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 24: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<24>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 25: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<25>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 26: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<26>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 27: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<27>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 28: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<28>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 29: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<29>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 30: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<30>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 31: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<31>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        case 32: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<32>(dAP_array, dB_array, lddb, batchCount, queue ); break;
-        default: arginfo = -100;
+    if( nrhs == 1 ) {
+        switch(n) {
+            case  1: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 1>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  2: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 2>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  3: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 3>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  4: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 4>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  5: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 5>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  6: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 6>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  7: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 7>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  8: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 8>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case  9: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver< 9>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 10: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<10>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 11: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<11>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 12: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<12>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 13: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<13>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 14: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<14>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 15: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<15>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 16: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<16>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 17: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<17>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 18: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<18>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 19: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<19>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 20: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<20>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 21: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<21>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 22: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<22>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 23: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<23>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 24: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<24>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 25: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<25>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 26: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<26>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 27: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<27>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 28: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<28>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 29: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<29>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 30: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<30>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 31: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<31>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 32: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<32>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            #if defined(PRECISION_s) || defined(PRECISION_d)
+            case 33: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<33>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 34: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<34>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 35: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<35>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 36: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<36>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 37: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<37>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 38: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<38>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 39: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<39>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 40: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<40>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 41: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<41>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 42: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<42>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 43: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<43>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 44: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<44>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 45: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<45>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 46: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<46>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 47: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<47>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 48: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<48>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 49: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<49>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 50: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<50>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 51: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<51>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 52: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<52>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 53: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<53>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 54: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<54>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 55: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<55>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 56: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<56>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 57: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<57>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 58: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<58>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 59: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<59>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 60: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<60>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 61: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<61>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 62: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<62>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 63: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<63>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            case 64: arginfo = zpptrs_1rhs_lower_batched_small_kernel_driver<64>(dAP_array, dB_array, lddb, batchCount, queue ); break;
+            #endif // PRECISION_s and PRECISION_d
+            default: arginfo = -100;
+        }
+    }
+    else {
+        arginfo = -100;
     }
 
     return arginfo;

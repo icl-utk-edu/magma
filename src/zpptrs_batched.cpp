@@ -106,51 +106,48 @@ magma_zpptrs_batched(
         return arginfo;
     }
 
-    // Specialized kernel for small sizes
-    if (n <= 32) {
-        if( nrhs == 1 ) {
-            arginfo = magma_zpptrs_1rhs_batched_small(n, nrhs, dAP_array, dB_array, lddb, batchCount, queue );
-        }
-        else {
-            arginfo = magma_zpptrs_batched_small(n, nrhs, dAP_array, dB_array, lddb, batchCount, queue );
-        }
-    }
-    // Otherwise, use recursive algorithm
-    else {
-        if (nrhs > 1){
-            // A = L L^T
-            // solve LY=B, where Y = L^{T} X
-            magmablas_ztrsm_packed_batched(
-                    MagmaLeft, MagmaLower, MagmaNoTrans, MagmaNonUnit,
-                    n, nrhs,
-                    c_one,
-                    dAP_array, n,
-                    dB_array, lddb, batchCount, queue );
-    
-            // solve L^{T}X=B
-            magmablas_ztrsm_packed_batched(
-                    MagmaLeft, MagmaLower, MagmaConjTrans, MagmaNonUnit,
-                    n, nrhs, c_one,
-                    dAP_array, n,
-                    dB_array, lddb, batchCount, queue );
-        }
-        else
-        {
-            // A = L L^T
-            // solve LX = B
-            magmablas_ztrsv_packed_batched(
-                MagmaLower, MagmaNoTrans, MagmaNonUnit, n,
-                dAP_array, n,
-                dB_array,    1, batchCount, queue );
-    
-            // solve L^{T} X= B
-            magmablas_ztrsv_packed_batched(
-                MagmaLower, MagmaConjTrans, MagmaNonUnit, n,
-                dAP_array, n,
-                dB_array,    1, batchCount, queue );
-        }
+    // Specialized kernel for small sizes (single RHS)
+    arginfo = magma_zpptrs_1rhs_batched_small(n, nrhs, dAP_array, dB_array, lddb, batchCount, queue );
+    if( arginfo == 0 ) return arginfo;
 
-        magma_queue_sync(queue);
+    // Specialized kernel for small sizes (multiple RHS)
+    arginfo = magma_zpptrs_batched_small(n, nrhs, dAP_array, dB_array, lddb, batchCount, queue );
+    if( arginfo == 0 ) return arginfo;
+
+
+    // Otherwise, use recursive algorithm
+    // re-set arginfo tp zero
+    arginfo = 0;
+    if (nrhs > 1){
+        // A = L L^T
+        // solve LY=B, where Y = L^{T} X
+        magmablas_ztrsm_packed_batched(
+                MagmaLeft, MagmaLower, MagmaNoTrans, MagmaNonUnit,
+                n, nrhs,
+                c_one,
+                dAP_array, n,
+                dB_array, lddb, batchCount, queue );
+
+        // solve L^{T}X=B
+        magmablas_ztrsm_packed_batched(
+                MagmaLeft, MagmaLower, MagmaConjTrans, MagmaNonUnit,
+                n, nrhs, c_one,
+                dAP_array, n,
+                dB_array, lddb, batchCount, queue );
+    }
+    else {
+        // A = L L^T
+        // solve LX = B
+        magmablas_ztrsv_packed_batched(
+            MagmaLower, MagmaNoTrans, MagmaNonUnit, n,
+            dAP_array, n,
+            dB_array,    1, batchCount, queue );
+
+        // solve L^{T} X= B
+        magmablas_ztrsv_packed_batched(
+            MagmaLower, MagmaConjTrans, MagmaNonUnit, n,
+            dAP_array, n,
+            dB_array,    1, batchCount, queue );
     }
 
     return arginfo;
