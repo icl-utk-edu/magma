@@ -356,10 +356,10 @@ magmablas_zlacpy(
     magma_int_t mm, nn;
     if ( uplo == MagmaLower ) {
         for( unsigned int i=0; i < super_grid.x; ++i ) {
-            mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+            mm = min(super_NB, m - magma_int_t(i)*super_NB);
             grid.x = magma_ceildiv( mm, BLK_X );
             for( unsigned int j=0; j < super_grid.y && j <= i; ++j ) {  // from left to diagonal
-                nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+                nn = min(super_NB, n - magma_int_t(j)*super_NB);
                 grid.y = magma_ceildiv( nn, BLK_Y );
                 if ( i == j ) {  // diagonal super block
                     zlacpy_lower_kernel<<< grid, threads, 0, queue->cuda_stream() >>>
@@ -374,10 +374,10 @@ magmablas_zlacpy(
     }
     else if ( uplo == MagmaUpper ) {
         for( unsigned int i=0; i < super_grid.x; ++i ) {
-            mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+            mm = min(super_NB, m - magma_int_t(i)*super_NB);
             grid.x = magma_ceildiv( mm, BLK_X );
             for( unsigned int j=i; j < super_grid.y; ++j ) {  // from diagonal to right
-                nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+                nn = min(super_NB, n - magma_int_t(j)*super_NB);
                 grid.y = magma_ceildiv( nn, BLK_Y );
                 if ( i == j ) {  // diagonal super block
                     zlacpy_upper_kernel<<< grid, threads, 0, queue->cuda_stream() >>>
@@ -393,10 +393,10 @@ magmablas_zlacpy(
     else {
         // TODO: use cudaMemcpy or cudaMemcpy2D ?
         for( unsigned int i=0; i < super_grid.x; ++i ) {
-            mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+            mm = min(super_NB, m - magma_int_t(i)*super_NB);
             grid.x = magma_ceildiv( mm, BLK_X );
             for( unsigned int j=0; j < super_grid.y; ++j ) {  // full row
-                nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+                nn = min(super_NB, n - magma_int_t(j)*super_NB);
                 grid.y = magma_ceildiv( nn, BLK_Y );
                 zlacpy_full_kernel <<< grid, threads, 0, queue->cuda_stream() >>>
                     ( mm, nn, dA(i*super_NB, j*super_NB), ldda, dB(i*super_NB, j*super_NB), lddb );
