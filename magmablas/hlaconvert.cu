@@ -306,10 +306,10 @@ magmablas_convert_sp2hp(
     
     magma_int_t mm, nn;
     for( unsigned int i=0; i < super_grid.x; ++i ) {
-        mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+        mm = min(super_NB, m - magma_int_t(i)*super_NB);
         grid.x = magma_ceildiv( mm, BLK_X );
         for( unsigned int j=0; j < super_grid.y; ++j ) {  // full row
-            nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+            nn = min(super_NB, n - magma_int_t(j)*super_NB);
             grid.y = magma_ceildiv( nn, BLK_Y );
             convert_sp2hp_kernel <<< grid, threads, 0, queue->cuda_stream() >>>
                 ( mm, nn, dA(i*super_NB, j*super_NB), ldda, dB(i*super_NB, j*super_NB), lddb );
@@ -355,10 +355,10 @@ magmablas_convert_hp2sp(
     
     magma_int_t mm, nn;
     for( unsigned int i=0; i < super_grid.x; ++i ) {
-        mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+        mm = min(super_NB, m - magma_int_t(i)*super_NB);
         grid.x = magma_ceildiv( mm, BLK_X );
         for( unsigned int j=0; j < super_grid.y; ++j ) {  // full row
-            nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+            nn = min(super_NB, n - magma_int_t(j)*super_NB);
             grid.y = magma_ceildiv( nn, BLK_Y );
             convert_hp2sp_kernel <<< grid, threads, 0, queue->cuda_stream() >>>
                 ( mm, nn, dA(i*super_NB, j*super_NB), ldda, dB(i*super_NB, j*super_NB), lddb );
@@ -405,10 +405,10 @@ magmablas_convert_dp2hp(
     
     magma_int_t mm, nn;
     for( unsigned int i=0; i < super_grid.x; ++i ) {
-        mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+        mm = min(super_NB, m - magma_int_t(i)*super_NB);
         grid.x = magma_ceildiv( mm, BLK_X );
         for( unsigned int j=0; j < super_grid.y; ++j ) {  // full row
-            nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+            nn = min(super_NB, n - magma_int_t(j)*super_NB);
             grid.y = magma_ceildiv( nn, BLK_Y );
             convert_dp2hp_kernel <<< grid, threads, 0, queue->cuda_stream() >>>
                 ( mm, nn, dA(i*super_NB, j*super_NB), ldda, dB(i*super_NB, j*super_NB), lddb );
@@ -455,10 +455,10 @@ magmablas_convert_hp2dp(
     
     magma_int_t mm, nn;
     for( unsigned int i=0; i < super_grid.x; ++i ) {
-        mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+        mm = min(super_NB, m - magma_int_t(i)*super_NB);
         grid.x = magma_ceildiv( mm, BLK_X );
         for( unsigned int j=0; j < super_grid.y; ++j ) {  // full row
-            nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+            nn = min(super_NB, n - magma_int_t(j)*super_NB);
             grid.y = magma_ceildiv( nn, BLK_Y );
             convert_hp2dp_kernel <<< grid, threads, 0, queue->cuda_stream() >>>
                 ( mm, nn, dA(i*super_NB, j*super_NB), ldda, dB(i*super_NB, j*super_NB), lddb );
