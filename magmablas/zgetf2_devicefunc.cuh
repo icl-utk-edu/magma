@@ -265,7 +265,7 @@ zgetf2_fused_device( int m, int minmn, magmaDoubleComplex rA[WIDTH], magma_int_t
         }
         __syncthreads();
 
-        if( rx_abs_max != MAGMA_D_ZERO ) {
+        if( rx_abs_max != MAGMA_D_ZERO && i < minmn ) {
             if(rowid == max_id){
                 rowid = i;
             }

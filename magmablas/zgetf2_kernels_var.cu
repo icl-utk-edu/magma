@@ -467,7 +467,7 @@ zgetf2_fused_kernel_vbatched(
 
     // ignore any info beyond minmn (linfo at this point uses 1-based index)
     // (meaning singularity is encountered at the padded matrix)
-    linfo = (linfo > my_minmn) ? 0 : linfo;
+    linfo = (linfo > gbstep + my_minmn) ? 0 : linfo;
     linfo = (orginfo == 0) ? linfo : orginfo;
 
     if(tx == 0){
