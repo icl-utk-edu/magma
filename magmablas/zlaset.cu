@@ -349,10 +349,10 @@ void magmablas_zlaset(
     magma_int_t mm, nn;
     if (uplo == MagmaLower) {
         for( unsigned int i=0; i < super_grid.x; ++i ) {
-            mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+            mm = min(super_NB, m - magma_int_t(i)*super_NB);
             grid.x = magma_ceildiv( mm, BLK_X );
             for( unsigned int j=0; j < super_grid.y && j <= i; ++j ) {  // from left to diagonal
-                nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+                nn = min(super_NB, n - magma_int_t(j)*super_NB);
                 grid.y = magma_ceildiv( nn, BLK_Y );
                 if ( i == j ) {  // diagonal super block
                     zlaset_lower_kernel<<< grid, threads, 0, queue->cuda_stream() >>>
@@ -367,10 +367,10 @@ void magmablas_zlaset(
     }
     else if (uplo == MagmaUpper) {
         for( unsigned int i=0; i < super_grid.x; ++i ) {
-            mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+            mm = min(super_NB, m - magma_int_t(i)*super_NB);
             grid.x = magma_ceildiv( mm, BLK_X );
             for( unsigned int j=i; j < super_grid.y; ++j ) {  // from diagonal to right
-                nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+                nn = min(super_NB, n - magma_int_t(j)*super_NB);
                 grid.y = magma_ceildiv( nn, BLK_Y );
                 if ( i == j ) {  // diagonal super block
                     zlaset_upper_kernel<<< grid, threads, 0, queue->cuda_stream() >>>
@@ -397,10 +397,10 @@ void magmablas_zlaset(
         }
         else {
             for( unsigned int i=0; i < super_grid.x; ++i ) {
-                mm = (i == super_grid.x-1 ? m % super_NB : super_NB);
+                mm = min(super_NB, m - magma_int_t(i)*super_NB);
                 grid.x = magma_ceildiv( mm, BLK_X );
                 for( unsigned int j=0; j < super_grid.y; ++j ) {  // full row
-                    nn = (j == super_grid.y-1 ? n % super_NB : super_NB);
+                    nn = min(super_NB, n - magma_int_t(j)*super_NB);
                     grid.y = magma_ceildiv( nn, BLK_Y );
                     if ( i == j ) {  // diagonal super block
                         zlaset_full_kernel<<< grid, threads, 0, queue->cuda_stream() >>>
