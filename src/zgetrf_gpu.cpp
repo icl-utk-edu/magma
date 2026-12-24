@@ -303,7 +303,15 @@ magma_zgetrf_expert_gpu_work(
     // check for small sizes - native
     if ( mode == MagmaNative && magma_zgetrf_native_recommend_notrans(m, n, nb) ) {
         // use non-transposed panel factorization for the whole matrix
-        magma_zgetrf_recpanel_native( m, n, recnb, dA(0,0), ldda, dipiv, dipivinfo, dinfo, 0, events, queues[0], queues[1]);
+        // the panel code requires m >= n, so update the remaining columns separately if m < n
+        magma_zgetrf_recpanel_native( m, minmn, recnb, dA(0,0), ldda, dipiv, dipivinfo, dinfo, 0, events, queues[0], queues[1]);
+        if ( m < n ) {
+            magma_zlaswp_rowserial_native( n-m, dA(0,m), ldda, 0, m, dipiv, queues[0] );
+            magma_ztrsm( MagmaLeft, MagmaLower, MagmaNoTrans, MagmaUnit,
+                         m, n-m,
+                         c_one, dA(0,0), ldda,
+                                dA(0,m), ldda, queues[0] );
+        }
         magma_igetvector_async( minmn, dipiv, 1, ipiv, 1, queues[0] );
         magma_igetvector_async( 1, dinfo, 1, info, 1, queues[0] );
         return *info;
