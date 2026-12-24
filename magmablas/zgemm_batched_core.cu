@@ -224,6 +224,15 @@ magmablas_zgemm_batched_core(
     else if (transA == MagmaConjTrans && transB == MagmaTrans)     { shape = 7; } // ct
     else if (transA == MagmaConjTrans && transB == MagmaConjTrans) { shape = 8; } // cc
 
+    // for m = n = 25:31, the tn/cn kernel uses blocks of 32 x 64 and 64 x 32, which
+    // do not fit in the shared memory of some GPUs (e.g. 64 KB per thread block on Turing)
+    #ifdef MAGMA_HAVE_HIP
+    const bool tn_small_fits = true;
+    #else
+    const size_t tn_small_shmem = ( SLDA(32) * 64 + SLDB(64) * 32 ) * sizeof(magmaDoubleComplex);
+    const bool tn_small_fits    = ( tn_small_shmem <= (size_t)magma_getdevice_shmem_block_optin() );
+    #endif
+
     switch(shape)
     {
         case 0: // nn
@@ -283,12 +292,16 @@ magmablas_zgemm_batched_core(
                         #endif
                         (m, n, k, dA_array, ldda, dB_array, lddb, dC_array, lddc, alpha, beta, Ai, Aj, Bi, Bj, Ci, Cj, batchCount, queue);
                     }
-                    else {
+                    else if (tn_small_fits) {
                         #ifdef MAGMA_HAVE_HIP
                         gemm_template_batched_tn<magmaDoubleComplex,  8, 8, 32, 32,  8, 1,  8, 8,  8, 8, 0, 0>
                         #else
                         gemm_template_batched_tn<magmaDoubleComplex, 16, 8, 32, 32, 64, 1, 16, 8, 16, 8, 0, 0>
                         #endif
+                        (m, n, k, dA_array, ldda, dB_array, lddb, dC_array, lddc, alpha, beta, Ai, Aj, Bi, Bj, Ci, Cj, batchCount, queue);
+                    }
+                    else {
+                        gemm_template_batched_tn<magmaDoubleComplex, version(TN,72), 0, 0>
                         (m, n, k, dA_array, ldda, dB_array, lddb, dC_array, lddc, alpha, beta, Ai, Aj, Bi, Bj, Ci, Cj, batchCount, queue);
                     }
                 }
@@ -317,12 +330,16 @@ magmablas_zgemm_batched_core(
                         #endif
                         (m, n, k, dA_array, ldda, dB_array, lddb, dC_array, lddc, alpha, beta, Ai, Aj, Bi, Bj, Ci, Cj, batchCount, queue);
                     }
-                    else {
+                    else if (tn_small_fits) {
                         #ifdef MAGMA_HAVE_HIP
                         gemm_template_batched_tn<magmaDoubleComplex,  8, 8, 32, 32,  8, 1,  8, 8,  8, 8, 1, 0>
                         #else
                         gemm_template_batched_tn<magmaDoubleComplex, 16, 8, 32, 32, 64, 1, 16, 8, 16, 8, 1, 0>
                         #endif
+                        (m, n, k, dA_array, ldda, dB_array, lddb, dC_array, lddc, alpha, beta, Ai, Aj, Bi, Bj, Ci, Cj, batchCount, queue);
+                    }
+                    else {
+                        gemm_template_batched_tn<magmaDoubleComplex, version(TN,72), 1, 0>
                         (m, n, k, dA_array, ldda, dB_array, lddb, dC_array, lddc, alpha, beta, Ai, Aj, Bi, Bj, Ci, Cj, batchCount, queue);
                     }
                 }
