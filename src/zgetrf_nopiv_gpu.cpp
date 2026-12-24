@@ -197,8 +197,8 @@ magma_zgetrf_nopiv_gpu(
     
             magma_ztrsm( MagmaLeft, MagmaLower, MagmaNoTrans, MagmaUnit,
                          nb0, n-s*nb-nb0,
-                         c_one, dA(s,s),     ldda,
-                                dA(s,s)+nb0, ldda, queues[1] );
+                         c_one, dA(s,s),          ldda,
+                                dA(s,s)+nb0*ldda, ldda, queues[1] );
         }
         
         magma_free_pinned( work );

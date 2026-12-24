@@ -132,7 +132,7 @@ void zgbtf2_scal_ger_kernel_batched(
     const int batchid = blockIdx.z;
     int ju            = ju_array[batchid];
     int swap_length   = ju - gbstep + 1;
-    int km            = 1 + min( kl, m-gbstep ); // diagonal + subdiagonal(s)
+    int km            = 1 + min( kl, m-gbstep-1 ); // diagonal + subdiagonal(s)
 
     if( info_array[batchid] != 0 ) return;
 
@@ -160,7 +160,7 @@ magma_zgbtf2_scal_ger_batched(
     int* ju_array, magma_int_t gbstep, magma_int_t *info_array,
     magma_int_t batchCount, magma_queue_t queue)
 {
-    magma_int_t km = 1 + min( kl, m-gbstep ); // diagonal + subdiagonal(s)
+    magma_int_t km = 1 + min( kl, m-gbstep-1 ); // diagonal + subdiagonal(s)
     magma_int_t nthreads = GBTF2_SCAL_GER_MAX_THREADS;
     magma_int_t nblocks  = magma_ceildiv(km, nthreads);
 

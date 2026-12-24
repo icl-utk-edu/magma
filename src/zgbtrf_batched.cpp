@@ -169,6 +169,15 @@ magma_zgbtrf_batched_work(
         return arginfo;
     }
 
+    // for m < n, the factorization may not reach every column that holds part of U,
+    // so clear the fill-in entries of these columns here, like LAPACK does
+    const magma_int_t jfill = min(n, minmn+kv) - (ku+1);
+    if( m < n && kl > 0 && jfill > 0 ) {
+        magmablas_zlaset_internal_batched(
+            MagmaFull, kl, jfill, MAGMA_Z_ZERO, MAGMA_Z_ZERO,
+            dAB_array, 0, ku+1, lddab, batchCount, queue);
+    }
+
     // first try the fully fused factorization
     if(minmn <= 64) {
         magma_int_t info_fused = 0;

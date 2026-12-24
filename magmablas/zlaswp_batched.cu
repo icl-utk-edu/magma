@@ -136,18 +136,35 @@ __global__ void zlaswp_rowserial_kernel_batched( int n, magmaDoubleComplex **dA_
 
     k1--;
     k2--;
+    if ( k1 < 0 || k2 < 0 ) return;
 
     if (tid < n) {
         magmaDoubleComplex A1;
 
-        for (int i1 = k1; i1 < k2; i1++)
+        if (k1 <= k2)
         {
-            int i2 = dipiv[i1] - 1;  // Fortran index, switch i1 and i2
-            if ( i2 != i1)
+            for (int i1 = k1; i1 <= k2; i1++)
             {
-                A1 = dA[i1 + tid * lda];
-                dA[i1 + tid * lda] = dA[i2 + tid * lda];
-                dA[i2 + tid * lda] = A1;
+                int i2 = dipiv[i1] - 1;  // Fortran index, switch i1 and i2
+                if ( i2 != i1)
+                {
+                    A1 = dA[i1 + tid * lda];
+                    dA[i1 + tid * lda] = dA[i2 + tid * lda];
+                    dA[i2 + tid * lda] = A1;
+                }
+            }
+        }
+        else
+        {
+            for (int i1 = k1; i1 >= k2; i1--)
+            {
+                int i2 = dipiv[i1] - 1;  // Fortran index, switch i1 and i2
+                if ( i2 != i1)
+                {
+                    A1 = dA[i1 + tid * lda];
+                    dA[i1 + tid * lda] = dA[i2 + tid * lda];
+                    dA[i2 + tid * lda] = A1;
+                }
             }
         }
     }
@@ -183,6 +200,7 @@ __global__ void zlaswp_rowserial_kernel_native( int n, magmaDoubleComplex_ptr dA
 /******************************************************************************/
 // serial swap that does swapping one row by one row, similar to LAPACK
 // K1, K2 are in Fortran indexing
+// if K1 > K2, the interchanges are applied in reverse order, from K1 down to K2
 extern "C" void
 magma_zlaswp_rowserial_batched(magma_int_t n, magmaDoubleComplex** dA_array, magma_int_t lda,
                    magma_int_t k1, magma_int_t k2,
