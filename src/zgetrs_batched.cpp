@@ -149,14 +149,14 @@ magma_zgetrs_batched(
         if (nrhs > 1){
             /* Solve A**T * X = B  or  A**H * X = B. */
             // solve
-            magmablas_ztrsm_batched( MagmaLeft, MagmaUpper, trans, MagmaUnit,
+            magmablas_ztrsm_batched( MagmaLeft, MagmaUpper, trans, MagmaNonUnit,
                     n, nrhs, MAGMA_Z_ONE,
                     dA_array, ldda,
                     dB_array, lddb,
                     batchCount, queue);
 
             // solve
-            magmablas_ztrsm_batched( MagmaLeft, MagmaLower, trans, MagmaNonUnit,
+            magmablas_ztrsm_batched( MagmaLeft, MagmaLower, trans, MagmaUnit,
                     n, nrhs, MAGMA_Z_ONE,
                     dA_array, ldda,
                     dB_array, lddb,
@@ -164,17 +164,18 @@ magma_zgetrs_batched(
         }
         else{
             magmablas_ztrsv_batched(
-                MagmaUpper, trans, MagmaUnit, n,
+                MagmaUpper, trans, MagmaNonUnit, n,
                 dA_array, ldda,
                 dB_array,    1, batchCount, queue);
 
             magmablas_ztrsv_batched(
-                MagmaLower, trans, MagmaNonUnit, n,
+                MagmaLower, trans, MagmaUnit, n,
                 dA_array, ldda,
                 dB_array,    1, batchCount, queue);
         }
 
-        magma_zlaswp_rowserial_batched( nrhs, dB_array, lddb, 1, n, dipiv_array, batchCount, queue );
+        // apply the interchanges in reverse order
+        magma_zlaswp_rowserial_batched( nrhs, dB_array, lddb, n, 1, dipiv_array, batchCount, queue );
     }
 
     return info;
