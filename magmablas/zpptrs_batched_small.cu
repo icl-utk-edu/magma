@@ -130,97 +130,6 @@ zpptrs_lower_batched_small_kernel(
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-__global__
-#ifdef MAGMA_HAVE_HIP
-__launch_bounds__(ZPPTRS_KERNEL_MAX_THREADS)
-#endif
-void
-zpptrs_lower_batched_small_kernel_n(
-        int n, int nrhs, int nrhs_nb,
-        magmaDoubleComplex** dAP_array,
-        magmaDoubleComplex** dB_array, int lddb,
-        int batchCount)
-{
-    extern __shared__ magmaDoubleComplex zdata[];
-
-    const int N               = n; // for the sA macro expansion
-    const int alignment_bytes = 128;
-    const int alignment       = alignment_bytes / sizeof(magmaDoubleComplex);
-    const int sizeA           = (n+1)*n/2;
-    const int sizeA_aligned   = ( (sizeA + alignment - 1) / alignment) * alignment;
-    const int sizeA_nrhs      = ( sizeA / nrhs_nb ) * nrhs_nb;
-
-    const int sldb          = SLDB(n);
-
-    const int tx  = threadIdx.x;
-    const int bx  = blockIdx.x;
-    const int batchid = blockIdx.z;
-
-    magmaDoubleComplex* dA = dAP_array[batchid];
-    magmaDoubleComplex* dB = dB_array[batchid];
-
-    // advance dB
-    dB += bx * nrhs_nb * lddb;
-
-    magmaDoubleComplex *sA = (magmaDoubleComplex*)zdata;
-    magmaDoubleComplex *sB = sA + sizeA_aligned;
-
-    const int local_nrhs = min(nrhs_nb, nrhs - bx * nrhs_nb);
-
-    // read A
-    for(int i = 0; i < sizeA_nrhs; i+=nrhs_nb){
-        sA[ i + tx ] = dA[ i + tx ];
-    }
-
-    if(tx < (sizeA - sizeA_nrhs)) {
-        sA[sizeA_nrhs + tx] = dA[sizeA_nrhs + tx];
-    }
-
-    // read B
-    if(tx < n) {
-        for(int i = 0; i < local_nrhs; i++) {
-            sB(tx, i) = dB(tx, i);
-        }
-    }
-    __syncthreads();
-
-    // compute 1 / diagonal(sA)
-    if(tx < N) {
-        sA(tx, tx) = MAGMA_Z_DIV(MAGMA_Z_ONE, sA(tx,tx));
-    }
-    __syncthreads();
-
-    // Solving L L^T x = b
-    // First, solve L y = b for y (in shared memory)
-    // each thread handles one column, so no need to sync
-    for(int i = 0; i < n; i++) {
-        magmaDoubleComplex rTmp = sA(i,i);
-        sB(i,tx) *= rTmp;
-        for(int j = i+1; j < N; j++) {
-            sB(j,tx) -= sB(i,tx) * sA(j,i);
-        }
-    }
-
-    // Second, solve L^T x = y for x (in shared memory)
-    // each thread handles one column, so no need to sync
-    for(int i = n-1; i >= 0; i--) {
-        magmaDoubleComplex rTmp = MAGMA_Z_CONJ( sA(i,i) );
-        sB(i, tx) *= rTmp;
-        for(int j = i-1; j >= 0; j--) {
-            sB(j,tx) -= sB(i, tx) * MAGMA_Z_CONJ( sA(i,j) );
-        }
-    }
-    __syncthreads();
-
-    // write B
-    if(tx < n) {
-        for(int i = 0; i < local_nrhs; i++) {
-            dB(tx, i) = sB(tx, i);
-        }
-    }
-}
-
-////////////////////////////////////////////////////////////////////////////////
 template<int N, int NTHREADS>
 magma_int_t
 zpptrs_lower_batched_small_kernel_driver(
@@ -372,7 +281,7 @@ magma_zpptrs_batched_small(
 {
     magma_int_t arginfo = 0;
 
-    if(n < 0 || n > 64)
+    if( n < 0 )
         arginfo = -1;
     else if( nrhs < 0 )
         arginfo = -2;
@@ -422,63 +331,6 @@ magma_zpptrs_batched_small(
         case 31: arginfo = zpptrs_lower_batched_small_kernel_driver<31, 32>(nrhs, dAP_array, dB_array, lddb, batchCount, queue ); break;
         case 32: arginfo = zpptrs_lower_batched_small_kernel_driver<32, 32>(nrhs, dAP_array, dB_array, lddb, batchCount, queue ); break;
         default: arginfo = -100;
-    }
-
-    if(arginfo != 0) {
-        arginfo = 0;
-
-        magma_device_t device;
-        magma_getdevice( &device );
-
-        // constants
-        const int alignment_bytes = 128;
-        const int alignment       = alignment_bytes / sizeof(magmaDoubleComplex);
-        const int sizeA           = (n+1)*n/2;
-        const int sizeA_aligned   = ( (sizeA + alignment - 1) / alignment) * alignment;
-
-        int nrhs_nb = n;  // nrhs_nb is a blocking size for right hand sides (NRHS >= N)
-
-        const int sldb          = SLDB(n);
-        const int sizeB         = sldb * nrhs_nb;
-        const int sizeB_aligned = ( (sizeB + alignment - 1) / alignment) * alignment;
-
-        // configure shared memory
-        magma_int_t shmem = 0;
-        shmem += sizeA_aligned * sizeof(magmaDoubleComplex);
-        shmem += sizeB_aligned * sizeof(magmaDoubleComplex);
-
-        int shmem_max = 0;
-        #if CUDA_VERSION >= 9000
-        cudaDeviceGetAttribute (&shmem_max, cudaDevAttrMaxSharedMemoryPerBlockOptin, device);
-        if (shmem <= shmem_max) {
-            cudaFuncSetAttribute(zpptrs_lower_batched_small_kernel_n, cudaFuncAttributeMaxDynamicSharedMemorySize, shmem);
-        }
-        #else
-        cudaDeviceGetAttribute (&shmem_max, cudaDevAttrMaxSharedMemoryPerBlock, device);
-        #endif    // CUDA_VERSION >= 9000
-
-        if ( shmem > shmem_max ) {
-            arginfo = -200;;
-        }
-        else {
-            // configure grid and threads
-            magma_int_t gridx = magma_ceildiv(nrhs, nrhs_nb);
-            dim3 threads(nrhs_nb, 1, 1);
-
-            magma_int_t max_batchCount = queue->get_maxBatch();
-            for(magma_int_t i = 0; i < batchCount; i += max_batchCount) {
-                magma_int_t ibatch = min(max_batchCount, batchCount-i);
-                dim3 grid(gridx, 1, ibatch);
-                magmaDoubleComplex** dAP_array_ = dAP_array + i;
-                magmaDoubleComplex** dB_array_  = dB_array  + i;
-                void *kernel_args[] = {&n, &nrhs, &nrhs_nb, &dAP_array_, &dB_array_, &lddb, &batchCount};
-                cudaError_t e = cudaLaunchKernel((void*)zpptrs_lower_batched_small_kernel_n, grid, threads, kernel_args, shmem, queue->cuda_stream());
-                if( e != cudaSuccess ) {
-                    //printf("error in %s : failed to launch kernel %s\n", __func__, cudaGetErrorString(e));
-                    arginfo = -300;
-                }
-            }
-        }
     }
 
     return arginfo;
