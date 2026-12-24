@@ -86,14 +86,14 @@ zgbtrf_batched_sliding_window_loopout_kernel_sm(
 
     // read columns ABj to ju, and account for offsets
     int jtmp = (ABj == 0) ? nb-1 : max(ju, ABj+nb-1);
-    int juu  = (ju  == 0) ? -1 : ju;
+    int juu  = (ABj == 0) ? -1 : ju;
 
     if( ABj > 0 ) {
         read_sAB_updated_columns(mband, n, ABj, ju, kl, ku, dAB, lddab, sAB, sldab, ntx, tx);
         sAB_trail += sldab * (ju-ABj+1);
     }
 
-    if( ABj+nb-1 > ju ) {
+    if( ABj+nb-1 > juu ) {
         read_sAB_new_columns(mband, n, juu+1, ABj+nb-1, kl, ku, dAB, lddab, sAB_trail, sldab, ntx, tx);
         sAB_trail += sldab * ((ABj+nb-1) - (juu+1) + 1);
     }
