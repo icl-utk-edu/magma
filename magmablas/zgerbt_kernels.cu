@@ -171,7 +171,7 @@ magmablas_zapply_transpose_vector_devfunc(
     const int idx = blockIdx.x * blockDim.x + threadIdx.x;
     const int n1  = (n + 1) / 2;
     const int n2  = n - n1;
-    if(n < 2) return;
+    if(n < 1) return;
 
     magmaDoubleComplex a1,a2;
 
