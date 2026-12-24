@@ -24,6 +24,7 @@ magma_zgbtrf_native_work(
 {
     magma_int_t kv    = kl + ku;
 
+    *info = 0;
     if( m < 0 )
         *info = -1;
     else if ( n < 0 )
@@ -88,6 +89,7 @@ magma_zgbtrf_native(
 {
     magma_int_t kv    = kl + ku;
 
+    *info = 0;
     if( m < 0 )
         *info = -1;
     else if ( n < 0 )
