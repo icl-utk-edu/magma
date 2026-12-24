@@ -154,26 +154,26 @@ magma_zgetrs_nopiv_batched(
             /* Solve A**T * X = B  or  A**H * X = B. */
             // solve
             magmablas_ztrsm_batched(
-                    MagmaLeft, MagmaUpper, trans, MagmaUnit,
+                    MagmaLeft, MagmaUpper, trans, MagmaNonUnit,
                     n, nrhs, MAGMA_Z_ONE,
                     dA_array, ldda,
                     dB_array, lddb, batchCount, queue );
 
             // solve
             magmablas_ztrsm_batched(
-                    MagmaLeft, MagmaLower, trans, MagmaNonUnit,
+                    MagmaLeft, MagmaLower, trans, MagmaUnit,
                     n, nrhs, MAGMA_Z_ONE,
                     dA_array, ldda,
                     dB_array, lddb, batchCount, queue );
         }
         else{
             magmablas_ztrsv_batched(
-                MagmaUpper, trans, MagmaUnit, n,
+                MagmaUpper, trans, MagmaNonUnit, n,
                 dA_array, ldda,
                 dB_array,    1, batchCount, queue);
 
             magmablas_ztrsv_batched(
-                MagmaLower, trans, MagmaNonUnit, n,
+                MagmaLower, trans, MagmaUnit, n,
                 dA_array, ldda,
                 dB_array,    1, batchCount, queue);
         }
