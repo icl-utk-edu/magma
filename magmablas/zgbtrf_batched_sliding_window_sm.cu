@@ -105,7 +105,7 @@ zgbtrf_batched_sliding_window_loopout_kernel_sm(
 
     for(int j = 0; j < minmn; j++) {
         // izamax
-        int km = 1 + min( kl, m-j ); // diagonal and subdiagonal(s)
+        int km = 1 + min( kl, m-(ABj+j)-1 ); // diagonal and subdiagonal(s)
         if(tx < km) {
             dsx[ tx ] = fabs(MAGMA_Z_REAL( sAB(kv+tx,j) )) + fabs(MAGMA_Z_IMAG( sAB(kv+tx,j) ));
         }
@@ -263,9 +263,9 @@ zgbtrf_batched_sliding_window_loopin_kernel_sm(
         sABtmp           = &sAB(0,cached_columns);
 
         // factorization loop
-        for(int j = 0; j < ib; j++) {
+        for(int j = 0; j < ib && gbj+j < minmn; j++) {
             // izamax
-            int km = 1 + min( kl, m-j ); // diagonal and subdiagonal(s)
+            int km = 1 + min( kl, m-(gbj+j)-1 ); // diagonal and subdiagonal(s)
             if(tx < km) {
                 dsx[ tx ] = fabs(MAGMA_Z_REAL( sAB(kv+tx,j) )) + fabs(MAGMA_Z_IMAG( sAB(kv+tx,j) ));
             }
@@ -340,7 +340,7 @@ zgbtrf_batched_sliding_window_loopin_kernel_sm(
         cached_columns -= ib;
 
         // write pivot
-        for(int i = tx; i < ib; i+=ntx) {
+        for(int i = tx; i < min(ib, minmn-gbj); i+=ntx) {
             ipiv[gbj+i] = (magma_int_t)sipiv[i];
         }
         __syncthreads();
@@ -384,6 +384,14 @@ zgbtrf_batched_sliding_window_loopin_kernel_sm(
 
     }
     // end of the main loop over min_mn in steps of nb
+
+    // if m < n, columns right of the last panel were updated in shared memory only
+    {
+        const int jdone = min(n, ((minmn + nb - 1) / nb) * nb);
+        if( ju >= jdone ) {
+            write_sAB_columns(mband, n, jdone, ju, kl, ku, sAB, sldab, dAB, lddab, ntx, tx);
+        }
+    }
 
     // write info
     if(tx == 0) {
@@ -742,8 +750,9 @@ magma_zgbtrf_batched_sliding_window_loopout(
     // by the previous factorization stage
     int* ju_array = (int*)device_work;
 
-    for(int j = 0; j < n; j += nb) {
-        magma_int_t ib = min(nb, n-j);
+    const magma_int_t minmn = min(m, n);
+    for(int j = 0; j < minmn; j += nb) {
+        magma_int_t ib = min(nb, minmn-j);
         arginfo = magma_zgbtrf_batched_sliding_window_loopout_sm_kernel_instantiator(
                     m, ib, n, kl, ku,
                     dAB_array, 0, j, lddab,

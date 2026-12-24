@@ -36,7 +36,7 @@ read_sAB(
     if(tx < active) {
         for(int j = ty_; j < n; j += groups) {
             int col_start = kl + max(ku-j,0);
-            int col_end   = kl + ku + min(kl, n-1-j);
+            int col_end   = mband-1;
             for(int i = tx_+col_start; i <= col_end; i+=tpg) {
                 sAB(i,j) = dAB(i,j);
             }
@@ -132,7 +132,7 @@ read_sAB_new_columns(
     if(tx < active) {
         for(int j = jstart + ty_; j <= jend; j += groups) {
             int col_start = kl + max(ku-j,0);
-            int col_end   = kl + ku + min(kl, n-1-j);
+            int col_end   = mband-1;
             for(int i = tx_+col_start; i <= col_end; i+=tpg) {
                 sAB(i,j-jstart) = dAB(i,j);
             }

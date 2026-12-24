@@ -77,7 +77,7 @@ zgbtrf_batched_kernel_fused_sm(
     int ju = 0;
     for(int j = 0; j < minmn; j++) {
         // izamax
-        int km = 1 + min( kl, m-j ); // diagonal and subdiagonal(s)
+        int km = 1 + min( kl, m-j-1 ); // diagonal and subdiagonal(s)
         if(tx < km) {
             dsx[ tx ] = fabs(MAGMA_Z_REAL( sAB(kv+tx,j) )) + fabs(MAGMA_Z_IMAG( sAB(kv+tx,j) ));
         }
